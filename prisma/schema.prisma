@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Choice {
+  A
+  B
+  SKIP
+}
+
+model Item {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  imagePath String
+  tags      String?
+  createdAt DateTime @default(now())
+
+  choiceEventsAsA ChoiceEvent[] @relation("ChoiceItemA")
+  choiceEventsAsB ChoiceEvent[] @relation("ChoiceItemB")
+  wins           ChoiceEvent[] @relation("ChoiceWinner")
+  losses         ChoiceEvent[] @relation("ChoiceLoser")
+  sessionPairsAsA SessionPair[] @relation("SessionPairItemA")
+  sessionPairsAsB SessionPair[] @relation("SessionPairItemB")
+}
+
+model ChoiceEvent {
+  id             String   @id @default(cuid())
+  sessionId      String
+  createdAt      DateTime @default(now())
+  itemAId        String
+  itemBId        String
+  choice         Choice
+  winnerId       String?
+  loserId        String?
+  responseTimeMs Int
+  reasonTag      String?
+
+  itemA  Item  @relation("ChoiceItemA", fields: [itemAId], references: [id], onDelete: Restrict)
+  itemB  Item  @relation("ChoiceItemB", fields: [itemBId], references: [id], onDelete: Restrict)
+  winner Item? @relation("ChoiceWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  loser  Item? @relation("ChoiceLoser", fields: [loserId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@index([choice, createdAt])
+}
+
+model SessionPair {
+  id        String   @id @default(cuid())
+  sessionId String
+  itemAId   String
+  itemBId   String
+  createdAt DateTime @default(now())
+
+  itemA Item @relation("SessionPairItemA", fields: [itemAId], references: [id], onDelete: Cascade)
+  itemB Item @relation("SessionPairItemB", fields: [itemBId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, itemAId, itemBId])
+  @@index([sessionId, createdAt])
+}
