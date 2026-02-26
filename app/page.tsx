@@ -19,21 +19,21 @@ type NextPairPayload = {
 };
 
 const SESSION_KEY = "pairwise-session-id";
-const REASON_TAGS = ["too busy", "nice balance", "love colors", "concept fit"];
 
 export default function HomePage() {
   const [data, setData] = useState<NextPairPayload | null>(null);
-  const [reasonTag, setReasonTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timerStartRef = useRef<number>(0);
+  const pendingVoteRef = useRef(false);
+  const swipeStartXRef = useRef<number | null>(null);
+  const swipeStartAtRef = useRef<number>(0);
 
-  const sessionId = useMemo(() => data?.sessionId ?? null, [data?.sessionId]);
+  const picksToday = useMemo(() => data?.picksToday ?? 0, [data?.picksToday]);
 
   const beginRound = useCallback((payload: NextPairPayload) => {
     setData(payload);
-    setReasonTag(null);
     timerStartRef.current = performance.now();
   }, []);
 
@@ -74,11 +74,12 @@ export default function HomePage() {
   }, [fetchNextPair]);
 
   const submitChoice = useCallback(
-    async (choice: "A" | "B" | "SKIP") => {
-      if (!data?.a || !data.b || submitting) {
+    async (choice: "A" | "B") => {
+      if (!data?.a || !data.b || submitting || pendingVoteRef.current) {
         return;
       }
 
+      pendingVoteRef.current = true;
       setSubmitting(true);
       setError(null);
 
@@ -93,7 +94,6 @@ export default function HomePage() {
             itemBId: data.b.id,
             choice,
             responseTimeMs,
-            reasonTag: reasonTag ?? undefined,
           }),
         });
 
@@ -107,38 +107,60 @@ export default function HomePage() {
       } catch (submitError) {
         setError(submitError instanceof Error ? submitError.message : "Failed to submit choice");
       } finally {
+        pendingVoteRef.current = false;
         setSubmitting(false);
       }
     },
-    [beginRound, data, reasonTag, submitting],
+    [beginRound, data, submitting],
   );
+
+  const handleSwipeStart = useCallback((clientX: number) => {
+    swipeStartXRef.current = clientX;
+    swipeStartAtRef.current = performance.now();
+  }, []);
+
+  const handleSwipeEnd = useCallback(
+    (clientX: number) => {
+      if (swipeStartXRef.current === null || submitting) {
+        return;
+      }
+
+      const distanceX = clientX - swipeStartXRef.current;
+      const elapsedMs = performance.now() - swipeStartAtRef.current;
+      swipeStartXRef.current = null;
+
+      if (Math.abs(distanceX) < 56 || elapsedMs > 700) {
+        return;
+      }
+
+      void submitChoice(distanceX > 0 ? "B" : "A");
+    },
+    [submitChoice, submitting],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        void submitChoice("A");
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        void submitChoice("B");
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [submitChoice]);
 
   const noPairsLeft = Boolean(data && (!data.a || !data.b));
 
   return (
     <main className="page">
       <div className="container">
-        <section className="header">
-          <div className="header-row">
-            <strong>Pairwise Ranker</strong>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                const nextSessionId = crypto.randomUUID();
-                localStorage.setItem(SESSION_KEY, nextSessionId);
-                fetchNextPair(nextSessionId).catch(() => null);
-              }}
-              disabled={loading || submitting}
-            >
-              New Session
-            </button>
-          </div>
-          <div className="session">Session: {sessionId ?? "loading..."}</div>
-          <div className="stats">
-            <span className="stat-pill">Picks today: {data?.picksToday ?? 0}</span>
-            <span className="stat-pill">Total picks: {data?.totalPicks ?? 0}</span>
-          </div>
+        <section className="hud">
+          <h1 className="title">Pick the better jewelry</h1>
+          <div className="stats">Picks today: {picksToday}</div>
           {error ? <div className="error">{error}</div> : null}
         </section>
 
@@ -146,64 +168,61 @@ export default function HomePage() {
           <section className="empty">Loading first pair...</section>
         ) : noPairsLeft ? (
           <section className="empty">
-            <strong>No unused pairs left in this session.</strong>
-            <button className="btn primary" type="button" onClick={() => fetchNextPair().catch(() => null)}>
-              Try Again
+            <strong>No pairs left in this round.</strong>
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => {
+                const nextSessionId =
+                  typeof crypto !== "undefined" ? crypto.randomUUID() : `${Date.now()}`;
+                localStorage.setItem(SESSION_KEY, nextSessionId);
+                fetchNextPair(nextSessionId).catch(() => null);
+              }}
+            >
+              Start New Round
             </button>
           </section>
         ) : (
           <>
-            <section className="pair-grid">
-              <article className="card">
-                <img className="image" src={data?.a?.imagePath} alt={data?.a?.slug ?? "Image A"} />
-                <div className="card-content">
-                  <div className="card-title">A: {data?.a?.slug}</div>
-                  <div className="card-meta">{data?.a?.tags ?? "No tags"}</div>
-                </div>
-              </article>
-              <article className="card">
-                <img className="image" src={data?.b?.imagePath} alt={data?.b?.slug ?? "Image B"} />
-                <div className="card-content">
-                  <div className="card-title">B: {data?.b?.slug}</div>
-                  <div className="card-meta">{data?.b?.tags ?? "No tags"}</div>
-                </div>
-              </article>
-            </section>
-
-            <section className="reason-row">
-              {REASON_TAGS.map((tag) => (
+            <section className="duel-wrap">
+              <div className={`vs-badge${submitting ? " busy" : ""}`}>VS</div>
+              <div
+                className="duel-grid"
+                onMouseDown={(event) => handleSwipeStart(event.clientX)}
+                onMouseUp={(event) => handleSwipeEnd(event.clientX)}
+                onTouchStart={(event) => handleSwipeStart(event.changedTouches[0].clientX)}
+                onTouchEnd={(event) => handleSwipeEnd(event.changedTouches[0].clientX)}
+              >
                 <button
-                  key={tag}
+                  className="duel-panel"
                   type="button"
-                  className={`tag-btn${reasonTag === tag ? " active" : ""}`}
-                  onClick={() => setReasonTag((current) => (current === tag ? null : tag))}
+                  onClick={() => submitChoice("A")}
                   disabled={submitting}
                 >
-                  {tag}
+                  <img className="image" src={data?.a?.imagePath} alt={data?.a?.slug ?? "Image A"} />
+                  <div className="panel-top">LEFT</div>
+                  <div className="panel-bottom">{data?.a?.tags ?? "No tags"}</div>
                 </button>
-              ))}
+                <button
+                  className="duel-panel"
+                  type="button"
+                  onClick={() => submitChoice("B")}
+                  disabled={submitting}
+                >
+                  <img className="image" src={data?.b?.imagePath} alt={data?.b?.slug ?? "Image B"} />
+                  <div className="panel-top">RIGHT</div>
+                  <div className="panel-bottom">{data?.b?.tags ?? "No tags"}</div>
+                </button>
+              </div>
             </section>
 
-            <section className="action-row">
-              <button
-                className="btn primary"
-                type="button"
-                onClick={() => submitChoice("A")}
-                disabled={submitting}
-              >
-                Pick A
-              </button>
-              <button
-                className="btn primary"
-                type="button"
-                onClick={() => submitChoice("B")}
-                disabled={submitting}
-              >
-                Pick B
-              </button>
-              <button className="btn" type="button" onClick={() => submitChoice("SKIP")} disabled={submitting}>
-                Skip
-              </button>
+            <section className="hint-row">
+              <div className="hint-text">Tap a side or swipe left/right</div>
+              {submitting ? (
+                <div className="hint-text subtle">Saving your vote...</div>
+              ) : (
+                <div className="hint-text subtle">Desktop: use left/right arrow keys</div>
+              )}
             </section>
           </>
         )}
