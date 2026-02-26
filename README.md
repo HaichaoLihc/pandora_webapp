@@ -1,4 +1,4 @@
-## Pairwise Ranker MVP (Next.js + Prisma + SQLite)
+## Pairwise Ranker MVP (Next.js + Prisma + Supabase Postgres)
 
 ### Requirements
 - Node.js 20+
@@ -8,6 +8,7 @@
 ```bash
 npm install
 cp .env.example .env
+## fill in DATABASE_URL and DIRECT_URL in .env
 npx prisma migrate dev --name init
 npx prisma db seed
 npm run dev
@@ -23,6 +24,8 @@ cp .env.example .env
 npx prisma migrate dev --name init
 npx prisma db seed
 ```
+
+`DATABASE_URL` should use Supabase pooler (`:6543`) and `DIRECT_URL` should use direct Postgres (`:5432`).
 
 ### Add Images
 Put your files in:
@@ -55,6 +58,8 @@ Then reseed:
 ```bash
 npx prisma db seed
 ```
+
+Use reset only on a non-production/testing database.
 
 ### Project Structure
 ```text
