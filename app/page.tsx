@@ -1,26 +1,74 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { resolveItemMainImage } from "@/lib/item-display";
 
 type Item = {
   id: string;
-  slug: string;
-  imagePath: string;
-  tags: string | null;
-  createdAt: string;
+  category: string | null;
+  url: string | null;
+  name: string | null;
+  price: string | null;
+  description: string | null;
+  dimensions: string | null;
+  materials: string | null;
+  imagePaths: string[];
+};
+
+type AuthUser = {
+  id: string;
+  username: string;
 };
 
 type NextPairPayload = {
-  sessionId: string;
+  roundId: string;
   a: Item | null;
   b: Item | null;
   picksToday: number;
-  totalPicks: number;
 };
 
-const SESSION_KEY = "pairwise-session-id";
+type AuthSessionPayload = {
+  authenticated: boolean;
+  user?: AuthUser;
+};
+
+const ROUND_KEY = "pairwise-round-id";
+const AUTH_CHECK_TIMEOUT_MS = 5000;
+
+function getItemTitle(item: Item): string {
+  return item.name?.trim() || item.id;
+}
+
+function normalizeListString(value: string | null): string {
+  if (!value) {
+    return "N/A";
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return "N/A";
+  }
+
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    const cleaned = trimmed
+      .slice(1, -1)
+      .split(",")
+      .map((part) => part.trim().replace(/^['\"]|['\"]$/g, ""))
+      .filter(Boolean)
+      .join(", ");
+
+    return cleaned || "N/A";
+  }
+
+  return trimmed;
+}
 
 export default function HomePage() {
+  const [authStatus, setAuthStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [usernameInput, setUsernameInput] = useState("");
+  const [authPending, setAuthPending] = useState(false);
+
   const [data, setData] = useState<NextPairPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -30,31 +78,71 @@ export default function HomePage() {
   const swipeStartXRef = useRef<number | null>(null);
   const swipeStartAtRef = useRef<number>(0);
 
-  const picksToday = useMemo(() => data?.picksToday ?? 0, [data?.picksToday]);
+  const picksToday = data?.picksToday ?? 0;
 
   const beginRound = useCallback((payload: NextPairPayload) => {
     setData(payload);
     timerStartRef.current = performance.now();
+    localStorage.setItem(ROUND_KEY, payload.roundId);
+  }, []);
+
+  const loadAuthSession = useCallback(async () => {
+    setAuthStatus("loading");
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT_MS);
+
+      const response = await fetch("/api/auth/session", {
+        cache: "no-store",
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeout));
+      const payload = (await response.json()) as AuthSessionPayload;
+
+      if (!response.ok || !payload.authenticated || !payload.user) {
+        setAuthUser(null);
+        setAuthStatus("unauthenticated");
+        return;
+      }
+
+      setAuthUser(payload.user);
+      setAuthStatus("authenticated");
+    } catch {
+      setAuthUser(null);
+      setAuthStatus("unauthenticated");
+    }
   }, []);
 
   const fetchNextPair = useCallback(
-    async (overrideSessionId?: string) => {
-      const localSessionId =
-        overrideSessionId ??
-        localStorage.getItem(SESSION_KEY) ??
+    async (overrideRoundId?: string) => {
+      if (authStatus !== "authenticated" || !authUser) {
+        return;
+      }
+
+      const localRoundId =
+        overrideRoundId ??
+        localStorage.getItem(ROUND_KEY) ??
         (typeof crypto !== "undefined" ? crypto.randomUUID() : `${Date.now()}`);
 
-      localStorage.setItem(SESSION_KEY, localSessionId);
+      localStorage.setItem(ROUND_KEY, localRoundId);
       setLoading(true);
       setError(null);
 
       try {
-        const response = await fetch(`/api/next-pair?sessionId=${encodeURIComponent(localSessionId)}`, {
+        const response = await fetch(`/api/next-pair?roundId=${encodeURIComponent(localRoundId)}`, {
           cache: "no-store",
         });
         const payload = (await response.json()) as NextPairPayload | { error: string };
 
         if (!response.ok) {
+          if (response.status === 401) {
+            setAuthUser(null);
+            setAuthStatus("unauthenticated");
+            setData(null);
+            localStorage.removeItem(ROUND_KEY);
+            return;
+          }
+
           const message = "error" in payload ? payload.error : "Unable to load next pair";
           throw new Error(message);
         }
@@ -66,16 +154,28 @@ export default function HomePage() {
         setLoading(false);
       }
     },
-    [beginRound],
+    [authStatus, authUser, beginRound],
   );
 
   useEffect(() => {
-    fetchNextPair().catch(() => null);
-  }, [fetchNextPair]);
+    loadAuthSession().catch(() => null);
+  }, [loadAuthSession]);
+
+  useEffect(() => {
+    if (authStatus === "authenticated") {
+      fetchNextPair().catch(() => null);
+      return;
+    }
+
+    setData(null);
+    setSubmitting(false);
+    setError(null);
+    setLoading(authStatus === "loading");
+  }, [authStatus, fetchNextPair]);
 
   const submitChoice = useCallback(
     async (choice: "A" | "B") => {
-      if (!data?.a || !data.b || submitting || pendingVoteRef.current) {
+      if (authStatus !== "authenticated" || !authUser || !data?.a || !data.b || submitting || pendingVoteRef.current) {
         return;
       }
 
@@ -89,7 +189,7 @@ export default function HomePage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            sessionId: data.sessionId,
+            roundId: data.roundId,
             itemAId: data.a.id,
             itemBId: data.b.id,
             choice,
@@ -99,6 +199,14 @@ export default function HomePage() {
 
         const payload = (await response.json()) as NextPairPayload | { error: string };
         if (!response.ok) {
+          if (response.status === 401) {
+            setAuthUser(null);
+            setAuthStatus("unauthenticated");
+            setData(null);
+            localStorage.removeItem(ROUND_KEY);
+            return;
+          }
+
           const message = "error" in payload ? payload.error : "Failed to submit choice";
           throw new Error(message);
         }
@@ -111,7 +219,7 @@ export default function HomePage() {
         setSubmitting(false);
       }
     },
-    [beginRound, data, submitting],
+    [authStatus, authUser, beginRound, data, submitting],
   );
 
   const handleSwipeStart = useCallback((clientX: number) => {
@@ -153,36 +261,135 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [submitChoice]);
 
+  const handleLogin = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setAuthPending(true);
+      setError(null);
+
+      try {
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: usernameInput }),
+        });
+
+        const payload = (await response.json()) as { user?: AuthUser; error?: string };
+        if (!response.ok || !payload.user) {
+          throw new Error(payload.error ?? "Unable to sign in");
+        }
+
+        setAuthUser(payload.user);
+        setAuthStatus("authenticated");
+        localStorage.removeItem(ROUND_KEY);
+      } catch (loginError) {
+        setError(loginError instanceof Error ? loginError.message : "Unable to sign in");
+      } finally {
+        setAuthPending(false);
+      }
+    },
+    [usernameInput],
+  );
+
+  const handleLogout = useCallback(async () => {
+    setAuthPending(true);
+
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      setAuthUser(null);
+      setAuthStatus("unauthenticated");
+      setData(null);
+      localStorage.removeItem(ROUND_KEY);
+      setAuthPending(false);
+    }
+  }, []);
+
+  if (authStatus === "loading") {
+    return (
+      <main className="page">
+        <div className="container">
+          <section className="empty">Checking login...</section>
+        </div>
+      </main>
+    );
+  }
+
+  if (authStatus !== "authenticated" || !authUser) {
+    return (
+      <main className="page">
+        <div className="container">
+          <section className="empty">
+            <strong>Sign in required</strong>
+            <div>Use a username to start ranking.</div>
+            <form
+              onSubmit={handleLogin}
+              style={{ display: "flex", gap: 8, width: "100%", maxWidth: 420, marginTop: 12 }}
+            >
+              <input
+                type="text"
+                value={usernameInput}
+                onChange={(event) => setUsernameInput(event.target.value)}
+                placeholder="username"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                minLength={3}
+                maxLength={32}
+                pattern="[a-z0-9_]{3,32}"
+                required
+                style={{ flex: 1, padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}
+              />
+              <button className="btn primary" type="submit" disabled={authPending}>
+                {authPending ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
+            {error ? <div className="error">{error}</div> : null}
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   const noPairsLeft = Boolean(data && (!data.a || !data.b));
+  const hasRenderablePair = Boolean(data?.a && data.b);
+  const renderableEntries: Array<{ side: "A" | "B"; item: Item }> =
+    data?.a && data.b
+      ? [
+          { side: "A", item: data.a },
+          { side: "B", item: data.b },
+        ]
+      : [];
 
   return (
     <main className="page">
       <div className="container">
         <section className="hud">
-          <h1 className="title">Pick the better jewelry</h1>
-          <div className="stats">Picks today: {picksToday}</div>
+          <div>
+            <h1 className="title">Pick the better jewelry</h1>
+            <div className="stats">Picks today: {picksToday}</div>
+            <div className="hint-text subtle">Signed in as {authUser.username}</div>
+          </div>
+          <div>
+            <button className="btn" type="button" onClick={() => handleLogout().catch(() => null)} disabled={authPending}>
+              {authPending ? "Signing out..." : "Sign out"}
+            </button>
+          </div>
           {error ? <div className="error">{error}</div> : null}
         </section>
 
         {loading && !data ? (
           <section className="empty">Loading first pair...</section>
-        ) : noPairsLeft ? (
+        ) : !data ? (
           <section className="empty">
-            <strong>No pairs left in this round.</strong>
-            <button
-              className="btn primary"
-              type="button"
-              onClick={() => {
-                const nextSessionId =
-                  typeof crypto !== "undefined" ? crypto.randomUUID() : `${Date.now()}`;
-                localStorage.setItem(SESSION_KEY, nextSessionId);
-                fetchNextPair(nextSessionId).catch(() => null);
-              }}
-            >
-              Start New Round
+            <strong>Could not load a pair.</strong>
+            <button className="btn primary" type="button" onClick={() => fetchNextPair().catch(() => null)}>
+              Try Again
             </button>
           </section>
-        ) : (
+        ) : hasRenderablePair ? (
           <>
             <section className="duel-wrap">
               <div className={`vs-badge${submitting ? " busy" : ""}`}>VS</div>
@@ -193,31 +400,50 @@ export default function HomePage() {
                 onTouchStart={(event) => handleSwipeStart(event.changedTouches[0].clientX)}
                 onTouchEnd={(event) => handleSwipeEnd(event.changedTouches[0].clientX)}
               >
-                <button
-                  className="duel-panel"
-                  type="button"
-                  onClick={() => submitChoice("A")}
-                  disabled={submitting}
-                >
-                  <img className="image" src={data?.a?.imagePath} alt={data?.a?.slug ?? "Image A"} />
-                  <div className="panel-top">LEFT</div>
-                  <div className="panel-bottom">{data?.a?.tags ?? "No tags"}</div>
-                </button>
-                <button
-                  className="duel-panel"
-                  type="button"
-                  onClick={() => submitChoice("B")}
-                  disabled={submitting}
-                >
-                  <img className="image" src={data?.b?.imagePath} alt={data?.b?.slug ?? "Image B"} />
-                  <div className="panel-top">RIGHT</div>
-                  <div className="panel-bottom">{data?.b?.tags ?? "No tags"}</div>
-                </button>
+                {renderableEntries.map((entry) => (
+                  <article className="duel-panel" key={entry.side}>
+                    <button
+                      className="duel-image-button"
+                      type="button"
+                      onClick={() => submitChoice(entry.side)}
+                      disabled={submitting}
+                    >
+                      <img
+                        className="image"
+                        src={resolveItemMainImage(entry.item)}
+                        alt={getItemTitle(entry.item)}
+                        loading="lazy"
+                      />
+                      <div className="panel-side">{entry.side === "A" ? "LEFT" : "RIGHT"}</div>
+                    </button>
+                    <div className="panel-meta">
+                      <div className="item-name">{getItemTitle(entry.item)}</div>
+                      <div className="panel-bottom">
+                        {[entry.item.category, entry.item.price].filter(Boolean).join(" · ") || "No metadata"}
+                      </div>
+                      <details className="item-details" onClick={(event) => event.stopPropagation()}>
+                        <summary>Item details</summary>
+                        <div className="item-detail-row">
+                          <span>Description</span>
+                          <p>{entry.item.description?.trim() || "N/A"}</p>
+                        </div>
+                        <div className="item-detail-row">
+                          <span>Dimensions</span>
+                          <p>{entry.item.dimensions?.trim() || "N/A"}</p>
+                        </div>
+                        <div className="item-detail-row">
+                          <span>Materials</span>
+                          <p>{normalizeListString(entry.item.materials)}</p>
+                        </div>
+                      </details>
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
 
             <section className="hint-row">
-              <div className="hint-text">Tap a side or swipe left/right</div>
+              <div className="hint-text">Tap image, click button, or swipe left/right</div>
               {submitting ? (
                 <div className="hint-text subtle">Saving your vote...</div>
               ) : (
@@ -225,6 +451,17 @@ export default function HomePage() {
               )}
             </section>
           </>
+        ) : noPairsLeft ? (
+          <section className="empty">
+            <strong>No items available yet.</strong>
+          </section>
+        ) : (
+          <section className="empty">
+            <strong>Pair data is incomplete.</strong>
+            <button className="btn primary" type="button" onClick={() => fetchNextPair(data.roundId).catch(() => null)}>
+              Load Another Pair
+            </button>
+          </section>
         )}
       </div>
     </main>

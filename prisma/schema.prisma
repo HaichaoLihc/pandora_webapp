@@ -8,6 +8,28 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sessions     UserSession[]
+  choiceEvents ChoiceEvent[]
+}
+
+model UserSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
 enum Choice {
   A
   B
@@ -15,22 +37,27 @@ enum Choice {
 }
 
 model Item {
-  id        String   @id @default(cuid())
-  slug      String   @unique
-  imagePath String
-  tags      String?
-  createdAt DateTime @default(now())
+  id          String   @id
+  category    String?
+  url         String?
+  name        String?
+  description String?
+  price       String?
+  dimensions  String?
+  materials   String?
+  imagePaths  String[] @default([]) @map("image_paths")
 
   choiceEventsAsA ChoiceEvent[] @relation("ChoiceItemA")
   choiceEventsAsB ChoiceEvent[] @relation("ChoiceItemB")
-  wins           ChoiceEvent[] @relation("ChoiceWinner")
-  losses         ChoiceEvent[] @relation("ChoiceLoser")
-  sessionPairsAsA SessionPair[] @relation("SessionPairItemA")
-  sessionPairsAsB SessionPair[] @relation("SessionPairItemB")
+  wins            ChoiceEvent[] @relation("ChoiceWinner")
+  losses          ChoiceEvent[] @relation("ChoiceLoser")
+
+  @@map("items")
 }
 
 model ChoiceEvent {
   id             String   @id @default(cuid())
+  userId         String
   sessionId      String
   createdAt      DateTime @default(now())
   itemAId        String
@@ -41,25 +68,13 @@ model ChoiceEvent {
   responseTimeMs Int
   reasonTag      String?
 
+  user   User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   itemA  Item  @relation("ChoiceItemA", fields: [itemAId], references: [id], onDelete: Restrict)
   itemB  Item  @relation("ChoiceItemB", fields: [itemBId], references: [id], onDelete: Restrict)
   winner Item? @relation("ChoiceWinner", fields: [winnerId], references: [id], onDelete: SetNull)
   loser  Item? @relation("ChoiceLoser", fields: [loserId], references: [id], onDelete: SetNull)
 
+  @@index([userId, createdAt])
   @@index([sessionId, createdAt])
   @@index([choice, createdAt])
-}
-
-model SessionPair {
-  id        String   @id @default(cuid())
-  sessionId String
-  itemAId   String
-  itemBId   String
-  createdAt DateTime @default(now())
-
-  itemA Item @relation("SessionPairItemA", fields: [itemAId], references: [id], onDelete: Cascade)
-  itemB Item @relation("SessionPairItemB", fields: [itemBId], references: [id], onDelete: Cascade)
-
-  @@unique([sessionId, itemAId, itemBId])
-  @@index([sessionId, createdAt])
 }

@@ -1,15 +1,15 @@
 :root {
-  --bg-top: #ffe9db;
-  --bg-mid: #ffd6e8;
-  --bg-bottom: #ffd3bf;
+  --bg-top: #f6f6f6;
+  --bg-mid: #efefef;
+  --bg-bottom: #e8e8e8;
   --card: #ffffff;
-  --text: #251b2f;
-  --muted: #5f4d72;
-  --line: #ecdafc;
-  --primary: #ff5434;
-  --primary-strong: #e64020;
-  --glass: rgba(255, 255, 255, 0.66);
-  --shadow: 0 14px 36px rgba(72, 22, 97, 0.2);
+  --text: #111111;
+  --muted: #666666;
+  --line: #d9d9d9;
+  --primary: #111111;
+  --primary-strong: #000000;
+  --glass: rgba(255, 255, 255, 0.88);
+  --shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
 }
 
 * {
@@ -21,13 +21,18 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(circle at 20% 10%, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bottom) 100%);
   color: var(--text);
-  font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: "Times New Roman", Georgia, serif;
 }
 
 button {
   font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
 .page {
@@ -38,7 +43,7 @@ button {
 }
 
 .container {
-  width: min(980px, 100%);
+  width: min(1080px, 100%);
   display: grid;
   gap: 10px;
 }
@@ -48,24 +53,23 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1.5px solid #f2e5ff;
-  border-radius: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   padding: 10px 12px;
   background: var(--glass);
-  backdrop-filter: blur(4px);
   box-shadow: var(--shadow);
 }
 
 .title {
   margin: 0;
   font-size: clamp(20px, 3.2vw, 30px);
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .stats {
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -78,75 +82,108 @@ button {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  height: min(74vh, 760px);
 }
 
 .duel-panel {
-  border: none;
-  padding: 0;
-  position: relative;
-  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
   overflow: hidden;
-  cursor: pointer;
   box-shadow: var(--shadow);
-  transform: translateY(0);
-  transition: transform 0.12s ease;
-  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: min(74vh, 760px);
 }
 
-.duel-panel:hover:enabled {
-  transform: translateY(-3px);
+.duel-image-button {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  background: #f4f4f4;
 }
 
-.duel-panel:active:enabled {
-  transform: scale(0.994);
+.duel-image-button:hover:enabled {
+  filter: brightness(1.01);
 }
 
-.duel-panel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.06) 52%);
-  z-index: 1;
-}
-
-.duel-panel:disabled {
+.duel-image-button:disabled {
   cursor: default;
   opacity: 0.8;
 }
 
 .image {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: min(56vh, 560px);
+  object-fit: contain;
   display: block;
   background: #eceff4;
 }
 
-.panel-top {
+.panel-side {
   position: absolute;
   left: 12px;
   top: 12px;
   z-index: 2;
-  background: rgba(255, 255, 255, 0.9);
-  color: #2a2135;
-  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111111;
+  border-radius: 4px;
   padding: 5px 10px;
   font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.panel-meta {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.item-name {
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .panel-bottom {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 14px;
-  z-index: 2;
-  color: #fff;
-  font-size: clamp(12px, 1.7vw, 16px);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.item-details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fafafa;
+  padding: 8px 10px;
+}
+
+.item-details summary {
+  cursor: pointer;
+  font-size: 13px;
   font-weight: 700;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.item-detail-row {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.item-detail-row span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.item-detail-row p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .vs-badge {
@@ -157,16 +194,16 @@ button {
   z-index: 3;
   width: 64px;
   height: 64px;
-  border-radius: 50%;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  color: #2d1c3f;
-  background: rgba(255, 255, 255, 0.88);
-  border: 2px solid #f4ddff;
-  box-shadow: 0 8px 22px rgba(70, 24, 100, 0.26);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #111111;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
 }
 
 .vs-badge.busy {
@@ -182,8 +219,8 @@ button {
 
 .hint-text {
   font-size: 13px;
-  font-weight: 800;
-  color: #4c3b64;
+  font-weight: 600;
+  color: var(--muted);
   letter-spacing: 0.01em;
 }
 
@@ -193,9 +230,9 @@ button {
 }
 
 .empty {
-  border: 1.5px solid var(--line);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
   padding: 18px;
   display: grid;
   gap: 10px;
@@ -206,11 +243,11 @@ button {
 .btn {
   border: 1px solid var(--line);
   background: #fff;
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 12px 14px;
   min-height: 52px;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -222,6 +259,11 @@ button {
 
 .btn.primary:hover:enabled {
   background: var(--primary-strong);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .error {
@@ -247,8 +289,12 @@ button {
     font-size: 22px;
   }
 
-  .duel-grid {
-    height: min(68vh, 620px);
+  .duel-panel {
+    min-height: min(72vh, 680px);
+  }
+
+  .image {
+    height: min(48vh, 440px);
   }
 }
 
@@ -263,13 +309,19 @@ button {
   }
 
   .duel-grid {
-    height: min(70vh, 560px);
+    grid-template-columns: 1fr;
     gap: 8px;
   }
 
+  .duel-panel {
+    min-height: auto;
+  }
+
+  .image {
+    height: min(44vh, 360px);
+  }
+
   .vs-badge {
-    width: 54px;
-    height: 54px;
-    font-size: 17px;
+    display: none;
   }
 }
