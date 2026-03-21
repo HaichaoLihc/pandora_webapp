@@ -311,7 +311,12 @@ export default function HomePage() {
     return (
       <main className="page">
         <div className="container">
-          <section className="empty">Checking login...</section>
+          <section className="empty loading-shell">
+            <div className="selection-loader" aria-hidden="true">
+              <span className="loader-ring" />
+            </div>
+            <div className="loading-label">Checking login</div>
+          </section>
         </div>
       </main>
     );
@@ -321,13 +326,11 @@ export default function HomePage() {
     return (
       <main className="page">
         <div className="container">
-          <section className="empty">
+          <section className="empty auth-shell">
+            <div className="brand-wordmark">PANDORA</div>
             <strong>Sign in required</strong>
             <div>Use a username to start ranking.</div>
-            <form
-              onSubmit={handleLogin}
-              style={{ display: "flex", gap: 8, width: "100%", maxWidth: 420, marginTop: 12 }}
-            >
+            <form onSubmit={handleLogin} className="auth-form">
               <input
                 type="text"
                 value={usernameInput}
@@ -340,7 +343,7 @@ export default function HomePage() {
                 maxLength={32}
                 pattern="[a-z0-9_]{3,32}"
                 required
-                style={{ flex: 1, padding: "10px 12px", borderRadius: 8, border: "1px solid #cbd5e1" }}
+                className="auth-input"
               />
               <button className="btn primary" type="submit" disabled={authPending}>
                 {authPending ? "Signing in..." : "Sign in"}
@@ -368,7 +371,8 @@ export default function HomePage() {
       <div className="container">
         <section className="hud">
           <div>
-            <h1 className="title">Pick the better jewelry</h1>
+            <div className="brand-wordmark">PANDORA</div>
+            <h1 className="title">Jewelry Pair Curation</h1>
             <div className="stats">Picks today: {picksToday}</div>
             <div className="hint-text subtle">Signed in as {authUser.username}</div>
           </div>
@@ -381,7 +385,12 @@ export default function HomePage() {
         </section>
 
         {loading && !data ? (
-          <section className="empty">Loading first pair...</section>
+          <section className="empty loading-shell">
+            <div className="selection-loader" aria-hidden="true">
+              <span className="loader-ring" />
+            </div>
+            <div className="loading-label">Loading first pair</div>
+          </section>
         ) : !data ? (
           <section className="empty">
             <strong>Could not load a pair.</strong>
@@ -392,7 +401,13 @@ export default function HomePage() {
         ) : hasRenderablePair ? (
           <>
             <section className="duel-wrap">
-              <div className={`vs-badge${submitting ? " busy" : ""}`}>VS</div>
+              <div className={`selection-loading${submitting ? " active" : ""}`} aria-live="polite" aria-busy={submitting}>
+                <div className="selection-loader">
+                  <span className="loader-ring" />
+                  <div className="loader-text">Saving your choice</div>
+                  <div className="loader-subtext">Preparing the next pair</div>
+                </div>
+              </div>
               <div
                 className="duel-grid"
                 onMouseDown={(event) => handleSwipeStart(event.clientX)}
@@ -414,7 +429,6 @@ export default function HomePage() {
                         alt={getItemTitle(entry.item)}
                         loading="lazy"
                       />
-                      <div className="panel-side">{entry.side === "A" ? "LEFT" : "RIGHT"}</div>
                     </button>
                     <div className="panel-meta">
                       <div className="item-name">{getItemTitle(entry.item)}</div>
@@ -443,11 +457,11 @@ export default function HomePage() {
             </section>
 
             <section className="hint-row">
-              <div className="hint-text">Tap image, click button, or swipe left/right</div>
+              <div className="hint-text">Tap or swipe to choose your preferred piece</div>
               {submitting ? (
                 <div className="hint-text subtle">Saving your vote...</div>
               ) : (
-                <div className="hint-text subtle">Desktop: use left/right arrow keys</div>
+                <div className="hint-text subtle">Desktop: use arrow keys</div>
               )}
             </section>
           </>
