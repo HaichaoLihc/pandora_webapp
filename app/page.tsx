@@ -327,7 +327,7 @@ export default function HomePage() {
       <main className="page auth-page">
         <div className="container auth-container">
           <section className="auth-stage">
-            <div className="brand-wordmark">PANDORA</div>
+            <div className="brand-wordmark">BOBALAB</div>
             <h1 className="auth-title">Sign in</h1>
             <p className="auth-description">Enter your username to continue.</p>
             <form onSubmit={handleLogin} className="auth-form">
@@ -380,7 +380,7 @@ export default function HomePage() {
       <div className="container">
         <section className="hud">
           <div>
-            <div className="brand-wordmark">PANDORA</div>
+            <div className="brand-wordmark">BOBALAB</div>
             <h1 className="title">Jewelry Pair Curation</h1>
             <div className="stats">Picks today: {picksToday}</div>
             <div className="hint-text subtle">Signed in as {authUser.username}</div>
