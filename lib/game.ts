@@ -33,6 +33,12 @@ async function pickNextPair(): Promise<{ a: Item; b: Item } | null> {
       imagePaths: {
         isEmpty: false,
       },
+      category: {
+        not: null,
+      },
+      NOT: {
+        category: "",
+      },
     },
   });
   return selectNextPair(items);

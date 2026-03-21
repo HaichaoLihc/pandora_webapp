@@ -8,7 +8,9 @@
     "start": "next start",
     "postinstall": "prisma generate",
     "prisma:seed": "tsx prisma/seed.ts",
-    "supabase:load-merged": "tsx scripts/load_merged_to_supabase.ts"
+    "supabase:load-merged": "tsx scripts/load_merged_to_supabase.ts",
+    "images:sync": "tsx scripts/sync_item_image_paths.ts",
+    "images:sync:write": "tsx scripts/sync_item_image_paths.ts --write"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

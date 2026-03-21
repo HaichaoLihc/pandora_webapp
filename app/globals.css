@@ -283,31 +283,96 @@ a {
   padding: 34px;
 }
 
-.auth-shell {
-  justify-items: start;
-  max-width: 560px;
+.auth-page {
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.auth-container {
+  width: min(520px, 100%);
+}
+
+.auth-stage {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  padding: 40px 34px 34px;
+}
+
+.auth-title {
+  margin: 0;
+  font-family: "Didot", "Bodoni MT", "Times New Roman", serif;
+  font-size: clamp(28px, 4.2vw, 36px);
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+}
+
+.auth-description {
+  margin: 0;
+  max-width: 28ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.auth-note {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 .auth-form {
-  display: flex;
+  display: grid;
   gap: 10px;
   width: 100%;
-  max-width: 420px;
-  margin-top: 12px;
+  max-width: 360px;
+  margin-top: 4px;
+}
+
+.auth-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: left;
 }
 
 .auth-input {
-  flex: 1;
-  padding: 11px 12px;
+  width: 100%;
+  padding: 12px 13px;
   border-radius: 2px;
   border: 1px solid var(--line-strong);
   background: #fff;
   color: #101010;
+  min-height: 46px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .auth-input:focus {
-  outline: 1px solid #161616;
-  outline-offset: 1px;
+  outline: none;
+  border-color: #111111;
+  box-shadow: 0 0 0 1px #111111;
+}
+
+.auth-submit {
+  width: 100%;
+}
+
+.auth-error {
+  color: #7c0f0f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
 }
 
 .btn {
@@ -393,8 +458,11 @@ a {
     height: min(42vh, 380px);
   }
 
-  .auth-form {
-    flex-direction: column;
-    max-width: 100%;
+  .auth-page {
+    padding: 12px;
+  }
+
+  .auth-stage {
+    padding: 30px 20px 24px;
   }
 }

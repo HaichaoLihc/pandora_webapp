@@ -324,18 +324,22 @@ export default function HomePage() {
 
   if (authStatus !== "authenticated" || !authUser) {
     return (
-      <main className="page">
-        <div className="container">
-          <section className="empty auth-shell">
+      <main className="page auth-page">
+        <div className="container auth-container">
+          <section className="auth-stage">
             <div className="brand-wordmark">PANDORA</div>
-            <strong>Sign in required</strong>
-            <div>Use a username to start ranking.</div>
+            <h1 className="auth-title">Sign in</h1>
+            <p className="auth-description">Enter your username to continue.</p>
             <form onSubmit={handleLogin} className="auth-form">
+              <label className="auth-label" htmlFor="username-input">
+                Username
+              </label>
               <input
+                id="username-input"
                 type="text"
                 value={usernameInput}
                 onChange={(event) => setUsernameInput(event.target.value)}
-                placeholder="username"
+                placeholder="studio_01"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -345,11 +349,16 @@ export default function HomePage() {
                 required
                 className="auth-input"
               />
-              <button className="btn primary" type="submit" disabled={authPending}>
-                {authPending ? "Signing in..." : "Sign in"}
+              <button className="btn primary auth-submit" type="submit" disabled={authPending}>
+                {authPending ? "Signing in..." : "Continue"}
               </button>
             </form>
-            {error ? <div className="error">{error}</div> : null}
+            <div className="auth-note">Lowercase letters, numbers, underscores.</div>
+            {error ? (
+              <div className="auth-error" aria-live="polite">
+                {error}
+              </div>
+            ) : null}
           </section>
         </div>
       </main>
